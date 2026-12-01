@@ -2,12 +2,12 @@ name: Verify Daily Profile Contribution
 
 on:
   schedule:
-    # 05:37 UTC: check today and yesterday
+    # UTC only. Any scheduled audit may request recovery for the actual day.
+    - cron: '53 0 * * *'
     - cron: '37 5 * * *'
-    # 10:37 UTC: check and dispatch one recovery if today's commit is missing
     - cron: '37 10 * * *'
-    # 11:17 UTC: recheck after a possible recovery
-    - cron: '17 11 * * *'
+    - cron: '47 15 * * *'
+    - cron: '53 20 * * *'
   workflow_dispatch:
     inputs:
       target_day:
@@ -30,6 +30,13 @@ jobs:
     outputs:
       status: ${{ steps.audit.outputs.status }}
     steps:
+      - name: Record schedule and runner time
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_EXPRESSION: ${{ github.event.schedule }}
+        run: |
+          printf 'Event: %s\nCron (UTC): %s\nRunner start (UTC): %s\n' "$EVENT_NAME" "${SCHEDULE_EXPRESSION:-manual}" "$(date -u +%FT%TZ)" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Checkout
         uses: actions/checkout@v6
       - name: Verify snapshot and contribution data
@@ -58,9 +65,9 @@ jobs:
           TARGET_DAY="$(date -u -d yesterday +%F)" python scripts/verify_contribution.py
 
   recover-today:
-    name: Trigger one recovery attempt
+    name: Recover a missing current-day snapshot
     needs: verify-today
-    if: ${{ always() && github.event_name == 'schedule' && github.event.schedule == '37 10 * * *' && needs.verify-today.outputs.status == 'MISSING_COMMIT' }}
+    if: ${{ always() && github.event_name == 'schedule' && (needs.verify-today.outputs.status == 'MISSING_COMMIT' || needs.verify-today.outputs.status == 'AWAITING_COMMIT') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -74,4 +81,4 @@ jobs:
           gh workflow run daily-stats.yml --ref main --repo "$GITHUB_REPOSITORY"
           echo '### Recovery dispatched' >> "$GITHUB_STEP_SUMMARY"
           echo 'Requested one Daily GitHub Project Snapshot run.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'The 11:17 UTC verification will check for the new commit.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'A subsequent scheduled audit will recheck the result.' >> "$GITHUB_STEP_SUMMARY"

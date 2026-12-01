@@ -3,13 +3,16 @@ name: Daily GitHub Project Snapshot
 
 on:
   schedule:
-    # UTC only. First attempt: 00:23 UTC, 23 minutes after date rollover.
-    # Spread later attempts across the UTC day to reduce missed schedules.
+    # UTC only. Keep proven early attempts; spread fallback across the day.
+    # A delayed run always updates the actual current UTC day, never a past date.
     - cron: '23,47 0 * * *'
     - cron: '17 1 * * *'
     - cron: '41 3 * * *'
     - cron: '13 7 * * *'
     - cron: '17 9 * * *'
+    - cron: '43 12 * * *'
+    - cron: '23 16 * * *'
+    - cron: '37 20 * * *'
 
   workflow_dispatch:
 
@@ -27,6 +30,13 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Record schedule and runner time
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_EXPRESSION: ${{ github.event.schedule }}
+        run: |
+          printf 'Event: %s\nCron (UTC): %s\nRunner start (UTC): %s\n' "$EVENT_NAME" "${SCHEDULE_EXPRESSION:-manual}" "$(date -u +%FT%TZ)" | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Checkout latest main
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -61,6 +71,12 @@ jobs:
             echo "No changes needed today"
             echo "### ✅ Already updated today" >> "$GITHUB_STEP_SUMMARY"
             exit 0
+          fi
+
+          # Avoid committing a previous day's snapshot if UTC midnight passed.
+          if ! grep -Fxq "Date: $(date -u +%F) (UTC)" activity/latest.md; then
+            echo "::warning::UTC date changed during generation; a later attempt will retry."
+            exit 1
           fi
 
           git commit -m "docs: update daily GitHub stats"

@@ -19,6 +19,13 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Record schedule and runner time
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_EXPRESSION: ${{ github.event.schedule }}
+        run: |
+          printf 'Event: %s\nCron (UTC): %s\nRunner start (UTC): %s\n' "$EVENT_NAME" "${SCHEDULE_EXPRESSION:-manual}" "$(date -u +%FT%TZ)" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Generate Sakura Snake
         uses: Platane/snk/svg-only@v3
         with:
@@ -34,3 +41,33 @@ jobs:
           build_dir: dist
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  recover-snapshot:
+    name: Independent scheduled snapshot fallback
+    # Never dispatch from a manually or automatically dispatched snake run.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout current main
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Request snapshot only if today's UTC marker is missing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          today="$(date -u +%F)"
+          if grep -Fxq "Date: $today (UTC)" activity/latest.md; then
+            echo "Snapshot already exists for $today UTC."
+            exit 0
+          fi
+
+          gh workflow run daily-stats.yml --ref main --repo "$GITHUB_REPOSITORY"
+          echo "Requested recovery for $today UTC." >> "$GITHUB_STEP_SUMMARY"
