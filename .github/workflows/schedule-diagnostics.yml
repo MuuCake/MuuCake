@@ -1,0 +1,50 @@
+name: Weekly Schedule Diagnostics
+
+on:
+  schedule:
+    # Monday 04:29 UTC / 13:29 Korea time. Reporting only.
+    - cron: '29 4 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/schedule-diagnostics.yml'
+      - 'scripts/schedule_diagnostics.mjs'
+      - 'tests/schedule_diagnostics.test.mjs'
+      - 'docs/schedule-diagnostics.md'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: schedule-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout reporting code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Verify attribution and collection logic
+        run: node --test tests/schedule_diagnostics.test.mjs
+      - name: Read schedule logs and generate report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/schedule_diagnostics.mjs --output schedule-diagnostics
+      - name: Upload report and structured observations
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: schedule-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: schedule-diagnostics/
+          if-no-files-found: warn
+          retention-days: 90

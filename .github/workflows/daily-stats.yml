@@ -5,7 +5,9 @@ on:
   schedule:
     # UTC only. Keep proven early attempts; spread fallback across the day.
     # A delayed run always updates the actual current UTC day, never a past date.
-    - cron: '23,47 0 * * *'
+    # Separate expressions preserve both times and identify the triggering slot.
+    - cron: '23 0 * * *'
+    - cron: '47 0 * * *'
     - cron: '17 1 * * *'
     - cron: '41 3 * * *'
     - cron: '13 7 * * *'

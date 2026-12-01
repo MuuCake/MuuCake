@@ -3,7 +3,11 @@ name: Sakura Contribution Snake
 on:
   schedule:
     # UTC only: 02:13, 03:13, 06:13, 12:13 (existing times unchanged)
-    - cron: "13 2,3,6,12 * * *"
+    # Separate expressions preserve all four times for timing diagnostics.
+    - cron: "13 2 * * *"
+    - cron: "13 3 * * *"
+    - cron: "13 6 * * *"
+    - cron: "13 12 * * *"
   workflow_dispatch:
 
 permissions:
