@@ -1,9 +1,9 @@
 
-import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from github_retry import read_json
 
 # GitHub account
 username = os.environ["GITHUB_REPOSITORY_OWNER"]
@@ -46,8 +46,7 @@ while True:
         }
     )
 
-    with urlopen(request, timeout=30) as response:
-        batch = json.load(response)
+    batch = read_json(request)
 
     if not isinstance(batch, list):
         raise RuntimeError("Invalid GitHub API response.")

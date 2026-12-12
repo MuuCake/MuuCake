@@ -20,7 +20,7 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Record schedule and runner time
@@ -30,15 +30,130 @@ jobs:
         run: |
           printf 'Event: %s\nCron (UTC): %s\nRunner start (UTC): %s\n' "$EVENT_NAME" "${SCHEDULE_EXPRESSION:-manual}" "$(date -u +%FT%TZ)" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Generate Sakura Snake
+      - name: Checkout verification scripts
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare snake attempt 1
+        id: prep1
+        run: |
+          rm -rf dist
+          echo "SNAKE_DAY=$(date -u +%F)" >> "$GITHUB_ENV"
+
+      - name: Generate Sakura Snake (attempt 1)
+        id: gen1
+        if: steps.prep1.outcome == 'success'
+        continue-on-error: true
         uses: Platane/snk/svg-only@v3
         with:
           github_user_name: MuuCake
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           outputs: |
             dist/github-contribution-grid-snake.svg?color_snake=#D96B9B&color_dots=#FFF1F5,#F9CFDF,#F3A8C4,#E77CA6,#BA477D
             dist/github-contribution-grid-snake-dark.svg?color_snake=#F3A0C4&color_dots=#161B22,#563247,#864563,#BD658E,#F3ABCB
 
+      - name: Verify both SVGs (attempt 1)
+        id: check1
+        if: steps.gen1.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/verify_snake.py
+
+      - name: Prepare snake attempt 2
+        id: prep2
+        if: ${{ steps.check1.outcome != 'success' }}
+        run: |
+          sleep 5
+          rm -rf dist
+          echo "SNAKE_DAY=$(date -u +%F)" >> "$GITHUB_ENV"
+
+      - name: Generate Sakura Snake (attempt 2)
+        id: gen2
+        if: steps.prep2.outcome == 'success'
+        continue-on-error: true
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: MuuCake
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          outputs: |
+            dist/github-contribution-grid-snake.svg?color_snake=#D96B9B&color_dots=#FFF1F5,#F9CFDF,#F3A8C4,#E77CA6,#BA477D
+            dist/github-contribution-grid-snake-dark.svg?color_snake=#F3A0C4&color_dots=#161B22,#563247,#864563,#BD658E,#F3ABCB
+
+      - name: Verify both SVGs (attempt 2)
+        id: check2
+        if: steps.gen2.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/verify_snake.py
+
+      - name: Prepare snake attempt 3
+        id: prep3
+        if: ${{ steps.check1.outcome != 'success' && steps.check2.outcome != 'success' }}
+        run: |
+          sleep 10
+          rm -rf dist
+          echo "SNAKE_DAY=$(date -u +%F)" >> "$GITHUB_ENV"
+
+      - name: Generate Sakura Snake (attempt 3)
+        id: gen3
+        if: steps.prep3.outcome == 'success'
+        continue-on-error: true
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: MuuCake
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          outputs: |
+            dist/github-contribution-grid-snake.svg?color_snake=#D96B9B&color_dots=#FFF1F5,#F9CFDF,#F3A8C4,#E77CA6,#BA477D
+            dist/github-contribution-grid-snake-dark.svg?color_snake=#F3A0C4&color_dots=#161B22,#563247,#864563,#BD658E,#F3ABCB
+
+      - name: Verify both SVGs (attempt 3)
+        id: check3
+        if: steps.gen3.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/verify_snake.py
+
+      - name: Prepare snake attempt 4
+        id: prep4
+        if: ${{ steps.check1.outcome != 'success' && steps.check2.outcome != 'success' && steps.check3.outcome != 'success' }}
+        run: |
+          sleep 20
+          rm -rf dist
+          echo "SNAKE_DAY=$(date -u +%F)" >> "$GITHUB_ENV"
+
+      - name: Generate Sakura Snake (attempt 4)
+        id: gen4
+        if: steps.prep4.outcome == 'success'
+        continue-on-error: true
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: MuuCake
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          outputs: |
+            dist/github-contribution-grid-snake.svg?color_snake=#D96B9B&color_dots=#FFF1F5,#F9CFDF,#F3A8C4,#E77CA6,#BA477D
+            dist/github-contribution-grid-snake-dark.svg?color_snake=#F3A0C4&color_dots=#161B22,#563247,#864563,#BD658E,#F3ABCB
+
+      - name: Verify both SVGs (attempt 4)
+        id: check4
+        if: steps.gen4.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/verify_snake.py
+
+      - name: Require a verified SVG before publishing
+        if: ${{ !(steps.check1.outcome == 'success' || steps.check2.outcome == 'success' || steps.check3.outcome == 'success' || steps.check4.outcome == 'success') }}
+        run: |
+          echo "::error::No verified snake generated; retaining the existing output branch."
+          exit 1
+
       - name: Publish Snake
+        if: ${{ success() && (steps.check1.outcome == 'success' || steps.check2.outcome == 'success' || steps.check3.outcome == 'success' || steps.check4.outcome == 'success') }}
         uses: crazy-max/ghaction-github-pages@v5
         with:
           target_branch: output

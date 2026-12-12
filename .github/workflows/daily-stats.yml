@@ -45,50 +45,13 @@ jobs:
         with:
           ref: main
 
-      # Update real project statistics
-      - name: Update daily statistics
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/daily_stats.py
-
-      # Commit only when the file changes
+      # Refresh, generate and push atomically per attempt; retry transient failures.
       - name: Commit daily update
         id: commit
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_EMAIL: ${{ vars.COMMIT_EMAIL }}
-        run: |
-          set -euo pipefail
-
-          if [ -z "$COMMIT_EMAIL" ]; then
-            echo "::error::COMMIT_EMAIL is missing"
-            exit 1
-          fi
-
-          git config user.name "MuuCake"
-          git config user.email "$COMMIT_EMAIL"
-
-          git add activity/latest.md
-
-          if git diff --cached --quiet; then
-            echo "No changes needed today"
-            echo "### ✅ Already updated today" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          # Avoid committing a previous day's snapshot if UTC midnight passed.
-          if ! grep -Fxq "Date: $(date -u +%F) (UTC)" activity/latest.md; then
-            echo "::warning::UTC date changed during generation; a later attempt will retry."
-            exit 1
-          fi
-
-          git commit -m "docs: update daily GitHub stats"
-          git push origin HEAD:main
-
-          echo "committed=true" >> "$GITHUB_OUTPUT"
-
-          echo "Daily snapshot committed successfully"
-          echo "### ✅ Committed successfully" >> "$GITHUB_STEP_SUMMARY"
-          echo "Commit: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/commit_daily_snapshot.sh
 
       # Trigger Sakura Snake only after a new commit
       - name: Trigger Sakura Snake

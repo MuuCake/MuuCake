@@ -1,0 +1,28 @@
+name: Automation Reliability Tests
+on:
+  push:
+    paths:
+      - 'scripts/github_retry.py'
+      - 'scripts/commit_daily_snapshot.sh'
+      - 'scripts/daily_stats.py'
+      - 'scripts/verify_contribution.py'
+      - 'scripts/verify_snake.py'
+      - 'tests/test_automation_reliability.py'
+      - '.github/workflows/automation-tests.yml'
+      - '.github/workflows/daily-stats.yml'
+      - '.github/workflows/snake.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run bounded retry and SVG validation tests
+        run: |
+          python -m unittest discover -s tests -p 'test_automation_reliability.py' -v
+          bash -n scripts/commit_daily_snapshot.sh

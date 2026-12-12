@@ -5,7 +5,8 @@ import sys
 from datetime import date, datetime, time, timedelta, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from github_retry import read_json
 
 REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "MuuCake/MuuCake")
 OWNER = REPOSITORY.split("/", 1)[0]
@@ -39,8 +40,7 @@ def github_json(path, payload=None):
         headers["Content-Type"] = "application/json"
     request = Request(url, data=body, headers=headers)
     try:
-        with urlopen(request, timeout=30) as response:
-            return json.load(response)
+        return read_json(request)
     except HTTPError as exc:
         details = exc.read().decode("utf-8", errors="replace")[:500]
         raise RuntimeError(f"GitHub API HTTP {exc.code}: {details}") from exc
